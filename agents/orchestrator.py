@@ -45,12 +45,19 @@ def extract_token_counts(msg: AssistantMessage) -> tuple[int, int]:
         # Try direct usage attribute (standard approach)
         if hasattr(msg, 'usage') and msg.usage:
             usage = msg.usage
-            input_tokens = getattr(usage, 'input_tokens', None)
-            output_tokens = getattr(usage, 'output_tokens', None)
+            # claude-agent-sdk 0.2+ sets AssistantMessage.usage to a plain dict
+            if isinstance(usage, dict):
+                def _get(key: str):
+                    return usage.get(key)
+            else:
+                def _get(key: str):
+                    return getattr(usage, key, None)
+            input_tokens = _get('input_tokens')
+            output_tokens = _get('output_tokens')
             if input_tokens is None:
-                input_tokens = getattr(usage, 'prompt_tokens', None)
+                input_tokens = _get('prompt_tokens')
             if output_tokens is None:
-                output_tokens = getattr(usage, 'completion_tokens', None)
+                output_tokens = _get('completion_tokens')
             if input_tokens is not None and output_tokens is not None:
                 return (int(input_tokens), int(output_tokens))
 

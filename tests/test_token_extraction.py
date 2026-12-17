@@ -166,6 +166,13 @@ class TestTokenExtractionDirect:
         assert input_tokens == 1234
         assert output_tokens == 5678
 
+    def test_extract_tokens_from_usage_dict(self):
+        """claude-agent-sdk 0.2+ sets AssistantMessage.usage to a dict."""
+        msg = AssistantMessage(content=[], model="claude-sonnet-4-5")
+        msg.usage = {"input_tokens": 12, "output_tokens": 34}
+
+        assert extract_token_counts(msg) == (12, 34)
+
     def test_extract_tokens_from_prompt_completion_tokens(self):
         """Test extraction using prompt_tokens/completion_tokens fallback."""
         # Some SDK versions use these alternate names
