@@ -237,9 +237,14 @@ async def test_orchestrated_session_recognises_agent_tool(tmp_path, collector):
 
 
 def test_parse_delegation_input_shapes():
+    # prompt wins over description, so its ticket key is the one recorded
     assert parse_delegation_input(
-        {"subagent_type": "coding", "description": "Fix AI-4", "prompt": "details"}
-    ) == ("coding", "Fix AI-4\ndetails")
+        {"subagent_type": "coding", "description": "Follow-up to AI-3", "prompt": "Fix AI-4"}
+    ) == ("coding", "Fix AI-4")
+    assert parse_delegation_input({"subagent_type": "coding", "description": "Fix AI-8"}) == (
+        "coding",
+        "Fix AI-8",
+    )
     assert parse_delegation_input({"agent": "linear", "task": "AI-5"}) == ("linear", "AI-5")
     assert parse_delegation_input({}) == ("unknown", "")
     assert parse_delegation_input("not a dict") == ("unknown", "")

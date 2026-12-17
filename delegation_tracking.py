@@ -101,7 +101,8 @@ def parse_delegation_input(tool_input: object) -> tuple[str, str]:
     Return (agent_name, task_description) from a subagent tool_use input.
 
     The SDK's Agent/Task tool sends ``subagent_type``, ``description`` and
-    ``prompt``. The older ``agent`` / ``task`` keys are accepted too.
+    ``prompt``. The older ``agent`` / ``task`` keys are accepted too. The task
+    text is the first non-empty of ``task``, ``prompt`` and ``description``.
 
     Args:
         tool_input: The ``input`` of the ToolUseBlock
@@ -113,13 +114,11 @@ def parse_delegation_input(tool_input: object) -> tuple[str, str]:
         return ("unknown", "")
 
     agent_name = tool_input.get("subagent_type") or tool_input.get("agent") or "unknown"
-
-    task_parts = [
-        str(tool_input[key])
-        for key in ("task", "description", "prompt")
-        if tool_input.get(key)
-    ]
-    return (str(agent_name), "\n".join(task_parts))
+    # The full prompt is authoritative; the short description is a fallback.
+    task_description = (
+        tool_input.get("task") or tool_input.get("prompt") or tool_input.get("description") or ""
+    )
+    return (str(agent_name), str(task_description))
 
 
 class DelegationTracker:
