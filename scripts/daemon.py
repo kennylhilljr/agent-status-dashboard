@@ -31,7 +31,8 @@ from agent import (
     SESSION_COMPLETE,
     SESSION_ERROR,
     SessionResult,
-    run_agent_session,
+    create_metrics_collector,
+    run_tracked_agent_session,
 )
 from client import create_client
 from progress import (
@@ -156,6 +157,7 @@ async def run_worker(
     project_dir: Path,
     model: str,
     ticket: Ticket,
+    metrics_collector: object | None = None,
 ) -> SessionResult:
     """
     Run a single agent worker session on a ticket.
@@ -169,6 +171,8 @@ async def run_worker(
         project_dir: Project directory
         model: Model ID to use
         ticket: The ticket to work on
+        metrics_collector: Optional AgentMetricsCollector for session and
+            delegation metrics
 
     Returns:
         SessionResult indicating outcome
@@ -193,7 +197,9 @@ async def run_worker(
         result: SessionResult = SessionResult(status=SESSION_ERROR, response="uninitialized")
         try:
             async with client:
-                result = await run_agent_session(client, prompt, project_dir)
+                result = await run_tracked_agent_session(
+                    client, prompt, project_dir, metrics_collector, "continuation"
+                )
         except ConnectionError as e:
             logger.error("Worker %d connection error: %s", worker.worker_id, e)
             result = SessionResult(status=SESSION_ERROR, response=str(e))
@@ -258,6 +264,9 @@ class TicketDaemon:
         self.model = model
         self.max_workers = max_workers
         self.poll_interval = poll_interval
+
+        # Session and per-agent delegation metrics (.agent_metrics.json)
+        self.metrics_collector = create_metrics_collector(project_dir)
 
         # Worker pool
         self.workers: list[WorkerState] = [WorkerState(worker_id=i) for i in range(max_workers)]
@@ -324,7 +333,9 @@ class TicketDaemon:
         """Wrapper that runs a worker and cleans up when done."""
         self.active_ticket_keys.add(ticket.key)
         try:
-            result = await run_worker(worker, self.project_dir, self.model, ticket)
+            result = await run_worker(
+                worker, self.project_dir, self.model, ticket, self.metrics_collector
+            )
 
             if result.status == SESSION_COMPLETE:
                 logger.info("Worker %d reports PROJECT_COMPLETE", worker.worker_id)
@@ -401,7 +412,9 @@ class TicketDaemon:
             client = create_client(self.project_dir, self.model)
             prompt = get_initializer_task(self.project_dir)
             async with client:
-                result = await run_agent_session(client, prompt, self.project_dir)
+                result = await run_tracked_agent_session(
+                    client, prompt, self.project_dir, self.metrics_collector, "initializer"
+                )
 
             if result.status == SESSION_ERROR:
                 logger.error("Initialization failed: %s", result.response[:500])

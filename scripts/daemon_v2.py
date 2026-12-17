@@ -34,7 +34,8 @@ from agent import (
     SESSION_COMPLETE,
     SESSION_ERROR,
     SessionResult,
-    run_agent_session,
+    create_metrics_collector,
+    run_tracked_agent_session,
 )
 from agents.definitions import create_agent_definitions_for_pool
 from client import create_client
@@ -99,6 +100,9 @@ class ScalableDaemon:
         self.project_dir = project_dir
         self.config = config
 
+        # Session and per-agent delegation metrics (.agent_metrics.json)
+        self.metrics_collector = create_metrics_collector(project_dir)
+
         # Core subsystems
         self.pool_manager = WorkerPoolManager(config)
         self.worktree_manager = WorktreeManager(project_dir)
@@ -140,7 +144,9 @@ class ScalableDaemon:
             client = create_client(self.project_dir, model_id)
             prompt = get_initializer_task(self.project_dir)
             async with client:
-                result = await run_agent_session(client, prompt, self.project_dir)
+                result = await run_tracked_agent_session(
+                    client, prompt, self.project_dir, self.metrics_collector, "initializer"
+                )
 
             if result.status == SESSION_ERROR:
                 logger.error("Initialization failed: %s", result.response[:500])
@@ -216,7 +222,9 @@ class ScalableDaemon:
             result: SessionResult
             try:
                 async with client:
-                    result = await run_agent_session(client, prompt, self.project_dir)
+                    result = await run_tracked_agent_session(
+                        client, prompt, self.project_dir, self.metrics_collector, "continuation"
+                    )
             except Exception as e:
                 logger.error("%s session error: %s", worker.worker_id, e)
                 traceback.print_exc()
@@ -265,7 +273,9 @@ class ScalableDaemon:
 
         try:
             async with client:
-                return await run_agent_session(client, prompt, self.project_dir)
+                return await run_tracked_agent_session(
+                    client, prompt, self.project_dir, self.metrics_collector, "continuation"
+                )
         except Exception as e:
             logger.error("%s session error: %s", worker.worker_id, e)
             traceback.print_exc()

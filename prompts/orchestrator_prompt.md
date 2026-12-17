@@ -22,7 +22,7 @@ Build the application specified in `app_spec.txt` by coordinating agents to:
 
 ### Available Agents
 
-Use the Task tool to delegate to these specialized agents:
+Use the Agent tool (formerly called Task) to delegate to these specialized agents:
 
 | Agent | Model | Use For |
 |-------|-------|---------|
@@ -44,9 +44,9 @@ Use the Task tool to delegate to these specialized agents:
 ### VELOCITY RULES (mandatory)
 
 1. **Use `ops` agent for ALL lightweight operations.** Never make separate `linear` + `slack` calls for transitions and notifications. The `ops` agent handles both in one round-trip.
-2. **Issue parallel Task calls** when operations are independent:
+2. **Issue parallel Agent calls** when operations are independent:
    - Notify + transition → single `ops` call
-   - PR review for Ticket A + coding for Ticket B → parallel Tasks
+   - PR review for Ticket A + coding for Ticket B → parallel Agent calls
 3. **Assess complexity** before delegating to coding/review:
    - Simple → `coding_fast` + `pr_reviewer_fast`
    - Complex → `coding` + `pr_reviewer`

@@ -20,6 +20,7 @@ from claude_agent_sdk import (
 )
 
 from client import create_client
+from delegation_tracking import DelegationTracker
 from progress import is_project_initialized, print_progress_summary, print_session_header
 from prompts import (
     copy_spec_to_project,
@@ -62,6 +63,8 @@ async def run_agent_session(
     client: ClaudeSDKClient,
     message: str,
     project_dir: Path,
+    session_id: str | None = None,
+    metrics_collector: object | None = None,
 ) -> SessionResult:
     """
     Run a single agent session using Claude Agent SDK.
@@ -70,6 +73,9 @@ async def run_agent_session(
         client: Claude SDK client
         message: The prompt to send
         project_dir: Project directory path
+        session_id: Optional metrics session ID; with metrics_collector, Agent/Task
+            delegations are recorded as per-agent events
+        metrics_collector: Optional AgentMetricsCollector for delegation events
 
     Returns:
         SessionResult with status and response text:
@@ -85,7 +91,10 @@ async def run_agent_session(
 
         # Collect response text and show tool use
         response_text: str = ""
+        delegations = DelegationTracker(metrics_collector, session_id)
         async for msg in client.receive_response():
+            delegations.handle_message(msg)
+
             # Handle AssistantMessage (text and tool use)
             if isinstance(msg, AssistantMessage):
                 for block in msg.content:
@@ -169,6 +178,79 @@ async def run_agent_session(
         return SessionResult(status=SESSION_ERROR, response=error_msg)
 
 
+def create_metrics_collector(project_dir: Path) -> object | None:
+    """
+    Create an AgentMetricsCollector writing to ``project_dir``.
+
+    Metrics are optional: an import or setup failure is printed and None is
+    returned so the session still runs.
+
+    Args:
+        project_dir: Project directory that holds .agent_metrics.json
+
+    Returns:
+        The collector, or None when metrics are unavailable
+    """
+    try:
+        from agent_metrics_collector import AgentMetricsCollector
+
+        return AgentMetricsCollector(project_name=project_dir.name, metrics_dir=project_dir)
+    except ImportError:
+        print("[Metrics] Module not available - running without metrics")
+    except Exception as e:
+        print(f"[Metrics] Failed to initialize: {e}")
+    return None
+
+
+async def run_tracked_agent_session(
+    client: ClaudeSDKClient,
+    message: str,
+    project_dir: Path,
+    metrics_collector: object | None,
+    session_type: Literal["initializer", "continuation"],
+) -> SessionResult:
+    """
+    Run ``run_agent_session`` inside a metrics session.
+
+    Starts a collector session, records delegation events during the run and
+    ends the session with the result status. Metrics failures are printed and
+    never change the session result.
+
+    Args:
+        client: Connected Claude SDK client
+        message: The prompt to send
+        project_dir: Project directory path
+        metrics_collector: AgentMetricsCollector, or None to run untracked
+        session_type: "initializer" or "continuation"
+
+    Returns:
+        The SessionResult from run_agent_session
+    """
+    session_id: str | None = None
+    if metrics_collector is not None:
+        try:
+            session_id = metrics_collector.start_session(session_type=session_type)
+        except Exception as e:
+            print(f"[Metrics] Failed to start session: {e}")
+
+    result = SessionResult(status=SESSION_ERROR, response="session did not finish")
+    try:
+        result = await run_agent_session(
+            client,
+            message,
+            project_dir,
+            session_id=session_id,
+            metrics_collector=metrics_collector,
+        )
+        return result
+    finally:
+        if metrics_collector is not None and session_id:
+            try:
+                metrics_collector.end_session(session_id, status=result.status)
+            except Exception as e:
+                print(f"[Metrics] Failed to end session: {e}")
+
+
 async def run_autonomous_agent(
     project_dir: Path,
     model: str,
@@ -203,18 +285,9 @@ async def run_autonomous_agent(
     project_dir.mkdir(parents=True, exist_ok=True)
 
     # Initialize metrics collector (graceful degradation if module not available)
-    metrics_collector = None
-    try:
-        from agent_metrics_collector import AgentMetricsCollector
-        metrics_collector = AgentMetricsCollector(
-            project_name=project_dir.name,
-            metrics_dir=project_dir
-        )
+    metrics_collector = create_metrics_collector(project_dir)
+    if metrics_collector is not None:
         print("[Metrics] Collector initialized")
-    except ImportError:
-        print("[Metrics] Module not available - running without metrics")
-    except Exception as e:
-        print(f"[Metrics] Failed to initialize: {e}")
 
     # Check if this is a fresh start or continuation
     is_first_run: bool = not is_project_initialized(project_dir)
@@ -278,7 +351,13 @@ async def run_autonomous_agent(
         result: SessionResult = SessionResult(status=SESSION_ERROR, response="uninitialized")
         try:
             async with client:
-                result = await run_agent_session(client, prompt, project_dir)
+                result = await run_agent_session(
+                    client,
+                    prompt,
+                    project_dir,
+                    session_id=session_id,
+                    metrics_collector=metrics_collector,
+                )
         except ConnectionError as e:
             print(f"\nFailed to connect to Claude SDK: {e}")
             print("Check your authentication and network connection.")
