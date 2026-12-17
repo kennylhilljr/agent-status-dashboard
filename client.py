@@ -265,5 +265,8 @@ def create_client(
             max_turns=MAX_AGENT_TURNS,
             cwd=str(effective_cwd.resolve()),
             settings=str(settings_file.resolve()),
+            # Load no user/project/local settings or CLAUDE.md: only the security
+            # settings file above applies. SDK 0.1.53+ loads them when this is unset.
+            setting_sources=[],
         )
     )

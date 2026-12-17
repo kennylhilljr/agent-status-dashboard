@@ -45,12 +45,19 @@ def extract_token_counts(msg: AssistantMessage) -> tuple[int, int]:
         # Try direct usage attribute (standard approach)
         if hasattr(msg, 'usage') and msg.usage:
             usage = msg.usage
-            input_tokens = getattr(usage, 'input_tokens', None)
-            output_tokens = getattr(usage, 'output_tokens', None)
+            # claude-agent-sdk 0.2+ sets AssistantMessage.usage to a plain dict
+            if isinstance(usage, dict):
+                def _get(key: str):
+                    return usage.get(key)
+            else:
+                def _get(key: str):
+                    return getattr(usage, key, None)
+            input_tokens = _get('input_tokens')
+            output_tokens = _get('output_tokens')
             if input_tokens is None:
-                input_tokens = getattr(usage, 'prompt_tokens', None)
+                input_tokens = _get('prompt_tokens')
             if output_tokens is None:
-                output_tokens = getattr(usage, 'completion_tokens', None)
+                output_tokens = _get('completion_tokens')
             if input_tokens is not None and output_tokens is not None:
                 return (int(input_tokens), int(output_tokens))
 
@@ -173,13 +180,24 @@ async def run_orchestrated_session(
                     elif isinstance(block, ToolUseBlock):
                         print(f"\n[Tool: {block.name}]", flush=True)
 
-                        # Detect Task tool delegation
-                        if block.name == "Task" and metrics_collector and session_id:
+                        # Detect subagent delegation. Claude Code 2.1.63+ names the tool
+                        # "Agent" in tool_use blocks; older CLIs named it "Task".
+                        if block.name in ("Agent", "Task") and metrics_collector and session_id:
                             try:
-                                # Extract agent name and task from tool input
+                                # Extract agent name and task from tool input. Current CLIs
+                                # send subagent_type/description/prompt; keep the old keys.
                                 task_input = block.input if hasattr(block, 'input') else {}
-                                agent_name = task_input.get("agent", "unknown")
-                                task_description = task_input.get("task", "")
+                                agent_name = (
+                                    task_input.get("subagent_type")
+                                    or task_input.get("agent")
+                                    or "unknown"
+                                )
+                                task_description = (
+                                    task_input.get("task")
+                                    or task_input.get("prompt")
+                                    or task_input.get("description")
+                                    or ""
+                                )
 
                                 # Try to extract ticket key from task description
                                 # Any PROJECT-123 style key: "AI-51", "Fix HS-12", "OPS2-40", etc.

@@ -166,6 +166,14 @@ class TestTokenExtractionDirect:
         assert input_tokens == 1234
         assert output_tokens == 5678
 
+    @pytest.mark.skipif(not SDK_AVAILABLE, reason="Claude SDK not available")
+    def test_extract_tokens_from_usage_dict(self):
+        """claude-agent-sdk 0.2+ sets AssistantMessage.usage to a dict."""
+        msg = AssistantMessage(content=[], model="claude-sonnet-4-5")
+        msg.usage = {"input_tokens": 12, "output_tokens": 34}
+
+        assert extract_token_counts(msg) == (12, 34)
+
     def test_extract_tokens_from_prompt_completion_tokens(self):
         """Test extraction using prompt_tokens/completion_tokens fallback."""
         # Some SDK versions use these alternate names
@@ -380,6 +388,53 @@ class TestTokenExtractionIntegration:
             assert event["input_tokens"] == 2345
             assert event["output_tokens"] == 6789
             assert event["total_tokens"] == 9134
+
+    @pytest.mark.asyncio
+    async def test_delegation_detected_for_agent_tool_name(self):
+        """Claude Code 2.1.63+ emits the subagent tool as "Agent" with subagent_type/prompt."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            project_dir = Path(tmpdir)
+            collector = AgentMetricsCollector("test-project", Path(tmpdir))
+            session_id = collector.start_session()
+
+            mock_client = MagicMock()
+            mock_client.query = AsyncMock()
+
+            async def mock_receive_response():
+                yield AssistantMessage(
+                    model="claude-sonnet-4-5",
+                    content=[
+                        ToolUseBlock(
+                            id="agent_1",
+                            name="Agent",
+                            input={
+                                "subagent_type": "coding",
+                                "description": "Implement ticket",
+                                "prompt": "Work on AI-52",
+                            },
+                        )
+                    ],
+                )
+                yield UserMessage(
+                    content=[ToolResultBlock(tool_use_id="agent_1", content="Done", is_error=False)]
+                )
+
+            mock_client.receive_response = mock_receive_response
+
+            with mock_client:
+                await run_orchestrated_session(
+                    client=mock_client,
+                    project_dir=project_dir,
+                    session_id=session_id,
+                    metrics_collector=collector,
+                )
+
+            collector.end_session(session_id)
+
+            events = collector.get_state()["events"]
+            assert len(events) == 1
+            assert events[0]["agent_name"] == "coding"
+            assert events[0]["ticket_key"] == "AI-52"
 
     @pytest.mark.asyncio
     async def test_delegation_with_fallback_tokens(self):
