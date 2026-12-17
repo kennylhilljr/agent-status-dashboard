@@ -246,6 +246,9 @@ def test_parse_delegation_input_shapes():
         "Fix AI-8",
     )
     assert parse_delegation_input({"agent": "linear", "task": "AI-5"}) == ("linear", "AI-5")
+    assert parse_delegation_input(
+        {"agent": "coding", "task": "AI-10", "prompt": "AI-11", "description": "AI-12"}
+    ) == ("coding", "AI-10")
     assert parse_delegation_input({}) == ("unknown", "")
     assert parse_delegation_input("not a dict") == ("unknown", "")
 
