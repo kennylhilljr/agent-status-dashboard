@@ -382,6 +382,53 @@ class TestTokenExtractionIntegration:
             assert event["total_tokens"] == 9134
 
     @pytest.mark.asyncio
+    async def test_delegation_detected_for_agent_tool_name(self):
+        """Claude Code 2.1.63+ emits the subagent tool as "Agent" with subagent_type/prompt."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            project_dir = Path(tmpdir)
+            collector = AgentMetricsCollector("test-project", Path(tmpdir))
+            session_id = collector.start_session()
+
+            mock_client = MagicMock()
+            mock_client.query = AsyncMock()
+
+            async def mock_receive_response():
+                yield AssistantMessage(
+                    model="claude-sonnet-4-5",
+                    content=[
+                        ToolUseBlock(
+                            id="agent_1",
+                            name="Agent",
+                            input={
+                                "subagent_type": "coding",
+                                "description": "Implement ticket",
+                                "prompt": "Work on AI-52",
+                            },
+                        )
+                    ],
+                )
+                yield UserMessage(
+                    content=[ToolResultBlock(tool_use_id="agent_1", content="Done", is_error=False)]
+                )
+
+            mock_client.receive_response = mock_receive_response
+
+            with mock_client:
+                await run_orchestrated_session(
+                    client=mock_client,
+                    project_dir=project_dir,
+                    session_id=session_id,
+                    metrics_collector=collector,
+                )
+
+            collector.end_session(session_id)
+
+            events = collector.get_state()["events"]
+            assert len(events) == 1
+            assert events[0]["agent_name"] == "coding"
+            assert events[0]["ticket_key"] == "AI-52"
+
+    @pytest.mark.asyncio
     async def test_delegation_with_fallback_tokens(self):
         """Test that delegations fall back to defaults when metadata unavailable."""
         with tempfile.TemporaryDirectory() as tmpdir:
