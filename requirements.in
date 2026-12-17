@@ -14,7 +14,7 @@ cffi==2.1.1
 # 0.1.25 (previous pin) is no longer on PyPI; 0.1.27 is the nearest available release.
 claude-agent-sdk==0.2.193
 click==8.5.1
-cryptography==46.0.4
+cryptography==51.0.1
 distro==1.9.0
 h11==0.16.0
 httpcore==1.0.9
