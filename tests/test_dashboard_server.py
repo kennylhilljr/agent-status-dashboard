@@ -355,6 +355,7 @@ class TestDashboardServerUnit:
         # Check required routes exist
         route_paths = [r.split("'")[1] if "'" in r else r for r in routes]
 
+        assert '/' in [route.resource.canonical for route in server.app.router.routes()]
         assert any('/health' in path for path in route_paths)
         assert any('/api/metrics' in path for path in route_paths)
         assert any('/api/agents/{agent_name}' in path for path in route_paths)

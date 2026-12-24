@@ -12,7 +12,9 @@ from urllib.parse import unquote
 import pytest
 from playwright.async_api import Browser, Page, Playwright, Route, WebSocketRoute, async_playwright
 
-DASHBOARD_URL = f"file://{(Path(__file__).parent.parent / 'dashboard.html').absolute()}"
+DASHBOARD_PATH = Path(__file__).parent.parent / "dashboard.html"
+# The page is fulfilled by Playwright at a made-up origin; no real server is used.
+DASHBOARD_URL = "http://dashboard.test/"
 
 # Each payload sets window.__xss when it executes. The quote-breaking one targets the
 # old inline onclick="viewAgentDetails('${name}')" handler.
@@ -75,8 +77,13 @@ async def _open(p: Playwright, *, via_websocket: bool) -> tuple[Browser, Page, l
         if via_websocket:
             ws.send(json.dumps({"type": "metrics_update", "data": _metrics()}))
 
-    await page.route("http://localhost:8080/**", handle_api)
-    await page.route_web_socket("ws://localhost:8080/**", handle_ws)
+    await page.route(f"{DASHBOARD_URL}**", handle_api)
+    # Registered after the catch-all above, so it takes precedence for the page.
+    await page.route(
+        DASHBOARD_URL,
+        lambda route: route.fulfill(path=DASHBOARD_PATH, content_type="text/html"),
+    )
+    await page.route_web_socket("ws://dashboard.test/**", handle_ws)
     # Chart.js comes from a CDN; tests must not depend on the network.
     await page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort())
     page.on("dialog", lambda dialog: dialog.accept())
