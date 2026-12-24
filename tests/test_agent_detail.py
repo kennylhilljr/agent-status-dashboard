@@ -336,7 +336,7 @@ class TestFindMetricsFile:
         """Test finding metrics file with explicit directory."""
         test_dir = Path("/tmp/test_metrics")
         result = find_metrics_file(test_dir)
-        assert result == test_dir / "metrics.json"
+        assert result == test_dir / ".agent_metrics.json"
 
     def test_find_metrics_file_home_dir(self):
         """Test finding metrics file in home directory."""
