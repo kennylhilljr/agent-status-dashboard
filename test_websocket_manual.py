@@ -158,7 +158,7 @@ def test_websocket_with_screenshot():
             page = context.new_page()
 
             print("Navigating to dashboard...")
-            page.goto('http://localhost:8080/dashboard.html')
+            page.goto('http://localhost:8080/')
             page.wait_for_load_state('networkidle')
 
             print("Waiting for WebSocket connection...")

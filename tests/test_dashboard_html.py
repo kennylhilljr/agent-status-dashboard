@@ -98,7 +98,9 @@ class TestDashboardHTML:
     def test_api_configuration(self, dashboard_html):
         """Test that API configuration is present."""
         assert 'API_BASE_URL' in dashboard_html
-        assert 'localhost:8080' in dashboard_html
+        assert 'localhost:8080' not in dashboard_html
+        assert 'window.location.origin' in dashboard_html
+        assert 'window.location.host' in dashboard_html
 
         # Check API endpoints
         assert '/api/metrics' in dashboard_html

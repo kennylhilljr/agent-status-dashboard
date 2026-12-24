@@ -15,18 +15,26 @@ import pytest
 from aiohttp import web
 from playwright.async_api import async_playwright
 
+DASHBOARD_PATH = Path(__file__).parent.parent / 'dashboard.html'
+DASHBOARD_ORIGIN = 'http://dashboard.test'
+DASHBOARD_WS_ORIGIN = 'ws://dashboard.test'
+DASHBOARD_URL = f'{DASHBOARD_ORIGIN}/'
+
 
 async def _new_isolated_page(browser):
-    """New page whose dashboard API calls never reach a real local server.
+    """New page that serves dashboard.html itself and reaches no real server.
 
-    dashboard.html talks to http://localhost:8080 (REST) and ws://localhost:8080/ws.
-    These tests load the page from file:// with no server, so both are cut off here
-    rather than hitting whatever might be listening on that port. The WebSocket is
-    left open and silent; REST calls fail as they would with the server down.
+    The page is fulfilled at DASHBOARD_URL, so its REST and WebSocket calls go to
+    that same made-up origin. Both are cut off here: the WebSocket is left open and
+    silent, and REST calls fail as they would with the server down.
     """
     page = await browser.new_page()
-    await page.route('http://localhost:8080/**', lambda route: route.abort())
-    await page.route_web_socket('ws://localhost:8080/**', lambda ws: None)
+    await page.route(f'{DASHBOARD_ORIGIN}/**', lambda route: route.abort())
+    await page.route(
+        DASHBOARD_URL,
+        lambda route: route.fulfill(path=DASHBOARD_PATH, content_type='text/html'),
+    )
+    await page.route_web_socket(f'{DASHBOARD_WS_ORIGIN}/**', lambda ws: None)
     return page
 
 
@@ -147,11 +155,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check title
                 title = await page.title()
@@ -173,11 +178,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check container exists
                 container = await page.query_selector('.container')
@@ -205,11 +207,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Wait a bit for potential loading state
                 await page.wait_for_timeout(500)
@@ -229,11 +228,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Test desktop viewport
                 await page.set_viewport_size({"width": 1920, "height": 1080})
@@ -261,11 +257,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check for chart canvas elements
                 chart_ids = [
@@ -290,11 +283,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='networkidle')
+                await page.goto(DASHBOARD_URL, wait_until='networkidle')
 
                 # Wait for Chart.js to load
                 await page.wait_for_timeout(2000)
@@ -319,11 +309,8 @@ class TestDashboardBrowser:
             page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
             page.on('pageerror', lambda err: errors.append(str(err)))
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
                 await page.wait_for_timeout(2000)
 
                 # Filter out expected CORS/fetch errors (server not running in test)
@@ -346,11 +333,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check body background
                 body = await page.query_selector('body')
@@ -375,11 +359,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check body color (should be light on dark background)
                 body = await page.query_selector('body')
@@ -399,11 +380,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Check activity feed exists
                 activity_feed = await page.query_selector('#activity-feed')
@@ -419,11 +397,8 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Wait for init to run
                 await page.wait_for_timeout(1000)
@@ -448,11 +423,8 @@ class TestDashboardBrowser:
             page = await _new_isolated_page(browser)
             await page.set_viewport_size({"width": 1920, "height": 1080})
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
                 await page.wait_for_timeout(2000)
 
                 # Take screenshot
@@ -477,11 +449,8 @@ class TestDashboardInteractivity:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
 
                 # Wait for init function to run
                 await page.wait_for_timeout(1500)
@@ -501,11 +470,8 @@ class TestDashboardInteractivity:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
                 await page.wait_for_timeout(1000)
 
                 # Test formatTime function
@@ -539,11 +505,8 @@ class TestDashboardVisual:
             page = await _new_isolated_page(browser)
             await page.set_viewport_size({"width": 1920, "height": 1080})
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='domcontentloaded')
+                await page.goto(DASHBOARD_URL, wait_until='domcontentloaded')
                 await page.wait_for_timeout(1000)
 
                 # Check header is visible
@@ -569,11 +532,8 @@ class TestDashboardVisual:
             page = await _new_isolated_page(browser)
             await page.set_viewport_size({"width": 1920, "height": 1080})
 
-            dashboard_path = Path(__file__).parent.parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
             try:
-                await page.goto(dashboard_url, wait_until='networkidle', timeout=10000)
+                await page.goto(DASHBOARD_URL, wait_until='networkidle', timeout=10000)
                 await page.wait_for_timeout(3000)  # Wait for any animations
 
                 # Take full page screenshot (temp dir, not the tracked evidence/ files)
