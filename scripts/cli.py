@@ -11,6 +11,10 @@ with support for multiple operational modes:
 - --leaderboard: Show leaderboard view sorted by XP
 - --achievements: Show achievements view
 
+With --metrics-dir, metrics are read from .agent_metrics.json in that directory
+(or metrics.json if only that exists). Without it, from
+~/.agent_metrics/metrics.json if present, else ./.agent_metrics.json.
+
 Usage:
     python scripts/cli.py                          # Live dashboard
     python scripts/cli.py --once                   # Single dashboard update
@@ -71,7 +75,7 @@ class UnifiedDashboardCLI:
         """Run the live dashboard with continuous updates.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
             refresh_rate_ms: Refresh rate in milliseconds
         """
         renderer = DashboardRenderer_Main(self.console)
@@ -99,7 +103,7 @@ class UnifiedDashboardCLI:
         """Run the dashboard once without live updates.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
         """
         renderer = DashboardRenderer_Main(self.console)
         monitor = MetricsFileMonitor(metrics_path)
@@ -114,7 +118,7 @@ class UnifiedDashboardCLI:
         """Output metrics as JSON to stdout.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
         """
         monitor = MetricsFileMonitor(metrics_path)
         state = monitor.load_metrics()
@@ -132,7 +136,7 @@ class UnifiedDashboardCLI:
         """Show detailed view for a specific agent.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
             agent_name: Name of the agent to display
         """
         renderer = AgentDetailRenderer(self.console)
@@ -161,7 +165,7 @@ class UnifiedDashboardCLI:
         """Show leaderboard view.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
             refresh_rate_ms: Refresh rate in milliseconds
             once: If True, show once and exit; if False, show live updates
         """
@@ -208,7 +212,7 @@ class UnifiedDashboardCLI:
         """Show achievements view.
 
         Args:
-            metrics_path: Path to metrics.json file
+            metrics_path: Path to metrics file
             agent_name: Specific agent name or None for all agents
             refresh_rate_ms: Refresh rate in milliseconds
             once: If True, show once and exit; if False, show live updates
@@ -398,7 +402,8 @@ def main():
         "--metrics-dir",
         type=Path,
         default=None,
-        help="Directory containing metrics.json (default: ~/.agent_metrics or ./.agent_metrics.json)"
+        help="Directory containing .agent_metrics.json, or else metrics.json "
+             "(default: ~/.agent_metrics/metrics.json, then ./.agent_metrics.json)"
     )
     parser.add_argument(
         "--refresh-rate",

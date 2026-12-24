@@ -152,7 +152,7 @@ class TestFindMetricsFileMocked:
         metrics_dir = Path("/custom/metrics")
         result = find_metrics_file(metrics_dir)
 
-        assert result == metrics_dir / "metrics.json"
+        assert result == metrics_dir / ".agent_metrics.json"
 
     def test_find_metrics_file_defaults(self):
         """Test finding metrics file with default locations."""

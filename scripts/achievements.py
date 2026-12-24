@@ -20,6 +20,10 @@ Supported Achievements (12 total):
 11. streak_10 (🔥) - 10 consecutive successes
 12. streak_25 (⭐) - 25 consecutive successes
 
+With --metrics-dir, metrics are read from .agent_metrics.json in that directory
+(or metrics.json if only that exists). Without it, from
+~/.agent_metrics/metrics.json if present, else ./.agent_metrics.json.
+
 Usage:
     python scripts/achievements.py [--agent AGENT_NAME] [--metrics-dir PATH] [--refresh-rate MS]
     python scripts/achievements.py --help
@@ -250,6 +254,9 @@ class AchievementRenderer:
         text.append("Achievements will be displayed once agents start working.\n", style="dim")
         text.append("\n", style="")
         text.append("Expected file locations:\n", style="bold")
+        text.append("  With --metrics-dir DIR:\n", style="dim")
+        text.append("  • DIR/.agent_metrics.json (or DIR/metrics.json)\n", style="cyan")
+        text.append("  Without it:\n", style="dim")
         text.append("  • ~/.agent_metrics/metrics.json\n", style="cyan")
         text.append("  • ./.agent_metrics.json\n", style="cyan")
 
@@ -282,7 +289,7 @@ class MetricsFileMonitor:
         """Initialize metrics file monitor.
 
         Args:
-            metrics_path: Path to the metrics.json file
+            metrics_path: Path to the metrics file
         """
         self.metrics_path = metrics_path
         self._last_modified_time = 0.0
@@ -326,19 +333,27 @@ class MetricsFileMonitor:
 def find_metrics_file(metrics_dir: Path | None = None) -> Path:
     """Find metrics file path.
 
-    Searches in the following order:
-    1. Provided metrics_dir / metrics.json
-    2. ~/.agent_metrics/metrics.json
-    3. ./.agent_metrics.json (current directory)
+    With metrics_dir, returns the first of these:
+    1. metrics_dir / .agent_metrics.json, if it exists
+    2. metrics_dir / metrics.json, if it exists
+    3. metrics_dir / .agent_metrics.json (not yet created)
+
+    Without metrics_dir:
+    1. ~/.agent_metrics/metrics.json, if it exists
+    2. ./.agent_metrics.json (current directory)
 
     Args:
-        metrics_dir: Optional directory containing metrics.json
+        metrics_dir: Optional directory containing the metrics file
 
     Returns:
         Path to metrics file (may not exist yet)
     """
     if metrics_dir:
-        return metrics_dir / DEFAULT_METRICS_FILE
+        store_file = metrics_dir / ".agent_metrics.json"
+        legacy_file = metrics_dir / DEFAULT_METRICS_FILE
+        if not store_file.exists() and legacy_file.exists():
+            return legacy_file
+        return store_file
 
     # Try ~/.agent_metrics/metrics.json
     home_metrics = DEFAULT_METRICS_DIR / DEFAULT_METRICS_FILE
@@ -358,7 +373,7 @@ def display_agent_achievements(
 
     Args:
         agent_name: Name of the agent to display
-        metrics_path: Path to metrics.json file
+        metrics_path: Path to metrics file
         refresh_rate_ms: Refresh rate in milliseconds
     """
     console = Console()
@@ -408,7 +423,7 @@ def display_all_agents_achievements(
     """Display achievement summary for all agents.
 
     Args:
-        metrics_path: Path to metrics.json file
+        metrics_path: Path to metrics file
         refresh_rate_ms: Refresh rate in milliseconds
     """
     console = Console()
@@ -464,7 +479,8 @@ def main():
         "--metrics-dir",
         type=Path,
         default=None,
-        help="Directory containing metrics.json (default: ~/.agent_metrics or ./.agent_metrics.json)"
+        help="Directory containing .agent_metrics.json, or else metrics.json "
+             "(default: ~/.agent_metrics/metrics.json, then ./.agent_metrics.json)"
     )
     parser.add_argument(
         "--refresh-rate",

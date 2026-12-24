@@ -380,11 +380,11 @@ class TestMetricsFileFinding:
 
     def test_find_metrics_file_with_explicit_dir(self):
         """Test finding metrics file with explicit directory."""
-        test_dir = Path("/tmp")
-        metrics_path = find_metrics_file(test_dir)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            test_dir = Path(tmp_dir)
+            metrics_path = find_metrics_file(test_dir)
 
-        assert metrics_path.name == "metrics.json"
-        assert test_dir in metrics_path.parents or metrics_path.parent == test_dir
+        assert metrics_path == test_dir / ".agent_metrics.json"
 
     def test_find_metrics_file_default(self):
         """Test finding metrics file with default search."""
