@@ -694,8 +694,10 @@
 
     <script>
         // Configuration
-        const API_BASE_URL = 'http://localhost:8080';
-        const WS_BASE_URL = 'ws://localhost:8080';
+        // The page is served by dashboard_server.py, so it calls its own origin.
+        const API_BASE_URL = window.location.origin;
+        const WS_BASE_URL =
+            `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
         const REFRESH_INTERVAL = 30000; // 30 seconds (fallback if WebSocket fails)
         const MAX_RECONNECT_DELAY = 30000; // 30 seconds max delay
         const INITIAL_RECONNECT_DELAY = 1000; // 1 second initial delay
@@ -760,6 +762,10 @@
         async function fetchMetrics() {
             try {
                 const response = await fetch(`${API_BASE_URL}/api/metrics`);
+                if (response.status === 401) {
+                    showError('The server requires a token and this page cannot supply one.');
+                    return null;
+                }
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 return await response.json();
             } catch (error) {
@@ -1277,7 +1283,8 @@
             renderActivityFeed(data.events || []);
 
             // Create charts
-            if (data.agents && Object.keys(data.agents).length > 0) {
+            // Without Chart.js (CDN unreachable) everything but the charts still works.
+            if (typeof Chart !== 'undefined' && data.agents && Object.keys(data.agents).length > 0) {
                 createSuccessRateChart(data.agents);
                 createXPChart(data.agents);
                 createPerformanceChart(data.agents);
@@ -1448,7 +1455,8 @@
             renderActivityFeed(data.events || []);
 
             // Create charts
-            if (data.agents && Object.keys(data.agents).length > 0) {
+            // Without Chart.js (CDN unreachable) everything but the charts still works.
+            if (typeof Chart !== 'undefined' && data.agents && Object.keys(data.agents).length > 0) {
                 createSuccessRateChart(data.agents);
                 createXPChart(data.agents);
                 createPerformanceChart(data.agents);

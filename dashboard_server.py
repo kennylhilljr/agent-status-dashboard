@@ -5,6 +5,7 @@ through REST endpoints. The server enables web dashboards and other clients
 to query agent performance metrics, session summaries, and individual agent details.
 
 Endpoints:
+    GET / - The dashboard page (dashboard.html); needs no token
     GET /api/metrics - Returns complete DashboardState with all metrics
     GET /api/agents/<name> - Returns specific agent profile with detailed stats
     GET /health - Health check endpoint
@@ -29,7 +30,7 @@ WebSocket Origin check:
 
 Authentication:
     - Set DASHBOARD_API_TOKEN to require "Authorization: Bearer <token>" on
-      /api/* and /ws (/health stays open). Use a long random value made of
+      /api/* and /ws (/ and /health stay open). Use a long random value made of
       letters, digits, '-', '_' and '.' (e.g. python -c "import secrets;
       print(secrets.token_urlsafe(32))")
     - Browsers cannot set headers on a WebSocket, so /ws also accepts the token
@@ -104,6 +105,9 @@ logger = logging.getLogger(__name__)
 # Body returned for unexpected server errors. Details (exception text, file
 # paths, lock errors) go to the server log only, never to the client.
 INTERNAL_ERROR_MESSAGE = 'Internal server error'
+
+# The only file the server serves; it holds no metrics.
+DASHBOARD_PAGE = Path(__file__).resolve().parent / 'dashboard.html'
 
 
 def _utc_timestamp() -> str:
@@ -471,6 +475,7 @@ class DashboardServer:
 
     def _setup_routes(self):
         """Register HTTP routes and WebSocket endpoint."""
+        self.app.router.add_get('/', self.dashboard_page)
         self.app.router.add_get('/health', self.health_check)
         self.app.router.add_get('/api/metrics', self.get_metrics)
         self.app.router.add_get('/api/agents/{agent_name}', self.get_agent)
@@ -483,6 +488,21 @@ class DashboardServer:
     async def handle_options(self, request: Request) -> Response:
         """Handle CORS preflight OPTIONS requests."""
         return web.Response(status=204)
+
+    async def dashboard_page(self, request: Request) -> Response:
+        """Serve the dashboard page.
+
+        Returns:
+            dashboard.html from this module's folder, which browsers must revalidate
+        """
+        # Read the bytes here: web.FileResponse would also serve .gz/.br siblings.
+        body = await asyncio.to_thread(DASHBOARD_PAGE.read_bytes)
+        return web.Response(
+            body=body,
+            content_type='text/html',
+            charset='utf-8',
+            headers={'Cache-Control': 'no-cache'},
+        )
 
     async def health_check(self, request: Request) -> Response:
         """Health check endpoint.
@@ -753,6 +773,7 @@ class DashboardServer:
         """
         logger.info(f"Starting Dashboard Server on {self.host}:{self.port}")
         logger.info("Endpoints available:")
+        logger.info(f"  GET  {self.host}:{self.port}/  (dashboard page)")
         logger.info(f"  GET  {self.host}:{self.port}/health")
         logger.info(f"  GET  {self.host}:{self.port}/api/metrics")
         logger.info(f"  GET  {self.host}:{self.port}/api/agents/<name>")
@@ -796,6 +817,7 @@ Examples:
   python dashboard_server.py --metrics-dir /path/to/metrics
 
 API Endpoints:
+  GET  /                          - Dashboard page (no token needed)
   GET  /health                    - Health check
   GET  /api/metrics               - Get all metrics data
   GET  /api/agents/<name>         - Get specific agent profile

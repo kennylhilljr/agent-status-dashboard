@@ -61,10 +61,11 @@ To serve the web page and the API:
 python3 dashboard_server.py --metrics-dir /path/to/folder/with/metrics
 ```
 
-The server listens on `127.0.0.1:8080` by default. Open `dashboard.html` in a browser; it calls `http://localhost:8080` for data and `ws://localhost:8080/ws` for live updates, and that address is fixed in the file. Run `python3 dashboard_server.py --help` for `--port`, `--host`, `--metrics-dir` and `--project-name`.
+The server listens on `127.0.0.1:8080` by default. Open `http://localhost:8080/` in a browser. The page calls the origin it was loaded from, so another `--port` or `--host` needs no edit. Live updates from a non-loopback origin (for example `http://dashboard.example.com:8080`) work only if that origin is listed in `CORS_ALLOWED_ORIGINS`. The page cannot supply a token: when `DASHBOARD_API_TOKEN` is set, which a non-loopback `--host` requires, it loads but shows that a token is required instead of data. Run `python3 dashboard_server.py --help` for `--port`, `--host`, `--metrics-dir` and `--project-name`.
 
 | Endpoint | Returns |
 |---|---|
+| `GET /` | The dashboard page, always open |
 | `GET /health` | Health check, always open |
 | `GET /api/metrics` | The full dashboard state |
 | `GET /api/agents/<name>` | One agent profile, with recent events when `include_events` is set |

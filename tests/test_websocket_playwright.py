@@ -8,10 +8,8 @@ Tests cover:
 - Live data refresh without page reload
 """
 
-import os
 import time
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 from dashboard_server_process import dashboard_server
@@ -19,12 +17,6 @@ from playwright.sync_api import Page, expect, sync_playwright
 
 from metrics import AgentProfile, DashboardState
 from metrics_store import MetricsStore
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
-DASHBOARD_SOURCE = (REPO_ROOT / 'dashboard.html').read_text()
-# dashboard.html hard-codes the server at localhost:8080; the page served to the
-# browser is rewritten to point at the test server's port instead.
-assert 'localhost:8080' in DASHBOARD_SOURCE, "dashboard.html no longer uses localhost:8080"
 
 
 @pytest.fixture(scope="module")
@@ -110,19 +102,14 @@ def server_process(metrics_dir):
 
     store.save(state)
 
-    # The dashboard page is served from http://localhost:<port>, so the API must
-    # allow that origin.
-    def server_env(port: int) -> dict[str, str]:
-        return {**os.environ, 'CORS_ALLOWED_ORIGINS': f'http://localhost:{port}'}
-
-    with dashboard_server(test_dir, env_for_port=server_env) as port:
+    with dashboard_server(test_dir) as port:
         yield port
 
 
 @pytest.fixture(scope="module")
 def dashboard_url(server_process):
-    """URL the browser opens; served from the repository by browser_page."""
-    return f'http://localhost:{server_process}/dashboard.html'
+    """The page as the test server serves it."""
+    return f'http://127.0.0.1:{server_process}/'
 
 
 @pytest.fixture(scope="module")
@@ -132,16 +119,9 @@ def browser():
     The sync Playwright API keeps an event loop running while it is active, so it
     is shut down at the end of this module rather than kept for the whole session;
     otherwise later asyncio-based tests could not start their own loops.
-
-    The dashboard page is fulfilled by Playwright rather than by a loopback server,
-    so Chromium's Local Network Access checks would otherwise block the page's
-    WebSocket to ws://localhost.
     """
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            headless=True,
-            args=["--disable-features=LocalNetworkAccessChecks"],
-        )
+        browser = playwright.chromium.launch(headless=True)
         try:
             yield browser
         finally:
@@ -159,16 +139,9 @@ def page(browser):
 
 
 @pytest.fixture
-def browser_page(page: Page, server_process, dashboard_url):
+def browser_page(page: Page):
     """Configure browser page for testing."""
     page.set_viewport_size({"width": 1920, "height": 1080})
-    # dashboard_server.py only serves the API and WebSocket, so serve the dashboard
-    # page itself from the repository; API and WebSocket calls reach the test server.
-    html = DASHBOARD_SOURCE.replace('localhost:8080', f'localhost:{server_process}')
-    page.route(
-        dashboard_url,
-        lambda route: route.fulfill(body=html, content_type='text/html'),
-    )
     return page
 
 

@@ -39,10 +39,7 @@ async def capture_screenshot():
 
             # Navigate to dashboard
             print("Loading dashboard...")
-            dashboard_path = Path(__file__).parent / 'dashboard.html'
-            dashboard_url = f'file://{dashboard_path.absolute()}'
-
-            await page.goto(dashboard_url, wait_until='networkidle', timeout=10000)
+            await page.goto('http://localhost:8080/', wait_until='networkidle', timeout=10000)
 
             # Wait for data to load
             print("Waiting for data to load...")
