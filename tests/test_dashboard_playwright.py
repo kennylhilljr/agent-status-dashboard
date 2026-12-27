@@ -283,6 +283,11 @@ class TestDashboardBrowser:
             browser = await p.chromium.launch(headless=True)
             page = await _new_isolated_page(browser)
 
+            # Say why the CDN script did not load, e.g. no network or a browser block.
+            problems = []
+            page.on('requestfailed', lambda req: problems.append(f'{req.url}: {req.failure}'))
+            page.on('console', lambda msg: problems.append(msg.text) if msg.type == 'error' else None)
+
             try:
                 await page.goto(DASHBOARD_URL, wait_until='networkidle')
 
@@ -291,7 +296,7 @@ class TestDashboardBrowser:
 
                 # Check if Chart is defined
                 chart_defined = await page.evaluate('typeof Chart !== "undefined"')
-                assert chart_defined, "Chart.js library not loaded"
+                assert chart_defined, f"Chart.js library not loaded: {problems}"
 
             finally:
                 await browser.close()
