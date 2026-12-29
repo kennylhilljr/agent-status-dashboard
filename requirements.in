@@ -12,7 +12,7 @@ attrs==26.1.0
 certifi==2026.11.20
 cffi==2.1.1
 # 0.1.25 (previous pin) is no longer on PyPI; 0.1.27 is the nearest available release.
-claude-agent-sdk==0.2.200
+claude-agent-sdk==0.2.205
 click==8.5.1
 cryptography==51.0.1
 distro==1.9.0
@@ -23,7 +23,7 @@ httpx-sse==0.4.3
 idna==3.22
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
-mcp==2.4.0
+mcp==2.4.1
 pycparser==3.12
 pydantic==2.12.5
 pydantic-settings==2.16.4
@@ -34,12 +34,12 @@ python-multipart==0.0.37
 referencing==0.37.0
 rpds-py==2026.9.1
 sniffio==1.3.1
-sse-starlette==4.0.1
-starlette==1.11.1
+sse-starlette==4.0.2
+starlette==1.11.2
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 uvicorn==0.58.0
-openai>=3.74.1
+openai>=3.76.1
 google-genai>=3.12.0
 groq>=0.11.0
 rich>=13.7.0
